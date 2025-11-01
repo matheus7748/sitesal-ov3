@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa do Território</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background-color: #f0f0f0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      height: 100vh;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .mapa {
+      flex: 2;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+      padding: 10px;
+    }
+
+    .mapa img {
+      max-width: 100%;
+      border-radius: 10px;
+    }
+
+    .painel {
+      flex: 1;
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+
+    .painel h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .quadra {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 8px;
+      border-radius: 8px;
+      background-color: #eee;
+    }
+
+    .quadra span {
+      font-weight: bold;
+    }
+
+    .quadra button {
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: white;
+      font-weight: bold;
+    }
+
+    .btn-nao {
+      background-color: red;
+    }
+
+    .btn-meio {
+      background-color: orange;
+    }
+
+    .btn-sim {
+      background-color: green;
+    }
+
+    .logout {
+      display: block;
+      width: 100%;
+      background-color: #444;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 20px;
+      cursor: pointer;
+    }
+
+    .logout:hover {
+      background-color: #222;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="mapa">
+    <!-- Troca o caminho da imagem abaixo pela tua -->
+    <img src="mapa.jpg" alt="Mapa do Território">
+  </div>
+
+  <div class="painel">
+    <h2>Quadras</h2>
+    <div id="listaQuadras"></div>
+    <button class="logout" id="logoutBtn">Sair</button>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+ import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+
+    // 🔥 TUA CONFIGURAÇÃO DO FIREBASE 🔥
+const firebaseConfig = {
+  apiKey: "AIzaSyCjSNz59SgzJwzqndzOJO4GRqHZ3-6abGM",
+  authDomain: "login-territorios.firebaseapp.com",
+  projectId: "login-territorios",
+  storageBucket: "login-territorios.firebasestorage.app",
+  messagingSenderId: "495689013315",
+  appId: "1:495689013315:web:c8b22bbf1fe9ad99779cf6",
+  measurementId: "G-P4YG93BTN6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    // ✅ Verifica se o usuário está logado
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        alert("Você precisa estar logado!");
+        window.location.href = "index.html";
+      }
+    });
+
+    // 🔢 Define as quadras (ajusta conforme teu território)
+    const totalQuadras = 12; // Exemplo
+    const listaQuadras = document.getElementById("listaQuadras");
+
+    // Cria a lista de quadras dinamicamente
+    for (let i = 1; i <= totalQuadras; i++) {
+      const div = document.createElement("div");
+      div.classList.add("quadra");
+
+      const nome = document.createElement("span");
+      nome.textContent = `Quadra ${i}`;
+
+      const btn = document.createElement("button");
+      btn.textContent = "Não feita";
+      btn.classList.add("btn-nao");
+
+      div.appendChild(nome);
+      div.appendChild(btn);
+      listaQuadras.appendChild(div);
+
+      // 🔁 Atualiza o Firebase quando clicar
+      btn.addEventListener("click", () => {
+        let novoStatus;
+        if (btn.textContent === "Não feita") {
+          novoStatus = "Em andamento";
+          btn.textContent = "Em andamento";
+          btn.className = "btn-meio";
+        } else if (btn.textContent === "Em andamento") {
+          novoStatus = "Concluída";
+          btn.textContent = "Concluída";
+          btn.className = "btn-sim";
+        } else {
+          novoStatus = "Não feita";
+          btn.textContent = "Não feita";
+          btn.className = "btn-nao";
+        }
+
+        const quadraRef = ref(db, "territorio/quadra" + i);
+        set(quadraRef, { status: novoStatus });
+      });
+    }
+
+    // 🔄 Atualiza em tempo real pra todos
+    const geralRef = ref(db, "territorio");
+    onValue(geralRef, (snapshot) => {
+      const dados = snapshot.val();
+      if (!dados) return;
+
+      Object.keys(dados).forEach((key, index) => {
+        const status = dados[key].status;
+        const btn = listaQuadras.children[index].querySelector("button");
+
+        if (status === "Não feita") {
+          btn.textContent = "Não feita";
+          btn.className = "btn-nao";
+        } else if (status === "Em andamento") {
+          btn.textContent = "Em andamento";
+          btn.className = "btn-meio";
+        } else if (status === "Concluída") {
+          btn.textContent = "Concluída";
+          btn.className = "btn-sim";
+        }
+      });
+    });
+
+    // 🚪 Logout
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "index.html";
+    });
+
+  </script>
+
+</body>
+</html>
